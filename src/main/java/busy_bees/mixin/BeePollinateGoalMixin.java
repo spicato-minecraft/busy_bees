@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
@@ -60,7 +61,28 @@ public abstract class BeePollinateGoalMixin {
 			)
 	)
 	private BiPredicate<BlockPos, BlockState> busyBees$skipRestingFlowers(BiPredicate<BlockPos, BlockState> vanilla) {
-		return (pos, state) -> !FlowerPollination.rejects(this.this$0.level(), pos) && vanilla.test(pos, state);
+		return (pos, state) -> !FlowerPollination.hasPollen(this.this$0.level(), pos) && vanilla.test(pos, state);
+	}
+
+	@Inject(
+			method = "canBeeUse",
+			at = @At(
+					value = "INVOKE",
+					target = "Lnet/minecraft/world/entity/ai/navigation/PathNavigation;moveTo(DDDD)Z"
+			),
+			cancellable = true
+	)
+	private void busyBees$noPathToTakenFlower(CallbackInfoReturnable<Boolean> cir) {
+		if (busyBees$dropTakenFlower()) {
+			cir.setReturnValue(false);
+		}
+	}
+
+	@Inject(method = "canBeeUse", at = @At("RETURN"))
+	private void busyBees$forgetTakenFlowerWhenNoneIsChosen(CallbackInfoReturnable<Boolean> cir) {
+		if (!cir.getReturnValueZ()) {
+			busyBees$dropTakenFlower();
+		}
 	}
 
 	@Inject(method = "start", at = @At("HEAD"))
@@ -68,17 +90,22 @@ public abstract class BeePollinateGoalMixin {
 		this.busyBees$rejectedRestingFlower = false;
 	}
 
+	@Inject(method = "canBeeContinueToUse", at = @At("HEAD"), cancellable = true)
+	private void busyBees$stopWorkingATakenFlower(CallbackInfoReturnable<Boolean> cir) {
+		if (FlowerPollination.hasPollen(this.this$0.level(), this.this$0.getSavedFlowerPos())) {
+			this.busyBees$rejectedRestingFlower = true;
+			cir.setReturnValue(false);
+		}
+	}
+
 	@Inject(method = "tick", at = @At("HEAD"), cancellable = true)
 	private void busyBees$turnAwayFromRestingFlower(CallbackInfo ci) {
-		Bee bee = this.this$0;
-		BlockPos flower = bee.getSavedFlowerPos();
-		if (flower == null || !FlowerPollination.rejects(bee.level(), flower)) {
+		if (!FlowerPollination.hasPollen(this.this$0.level(), this.this$0.getSavedFlowerPos())) {
 			return;
 		}
 		this.successfulPollinatingTicks = 0;
 		this.pollinating = false;
 		this.busyBees$rejectedRestingFlower = true;
-		bee.setSavedFlowerPos(null);
 		ci.cancel();
 	}
 
@@ -88,6 +115,7 @@ public abstract class BeePollinateGoalMixin {
 			return;
 		}
 		this.busyBees$rejectedRestingFlower = false;
+		busyBees$dropTakenFlower();
 		((BeeFlowerSearchCooldownAccessor) this.this$0).busyBees$setFlowerSearchCooldown(0);
 	}
 
@@ -100,18 +128,30 @@ public abstract class BeePollinateGoalMixin {
 	)
 	private void busyBees$pitcherNectar(Bee bee, boolean hasNectar, Operation<Void> original) {
 		BlockPos flower = bee.getSavedFlowerPos();
-		if (hasNectar && flower != null && FlowerPollination.rejects(bee.level(), flower)) {
+		if (hasNectar && FlowerPollination.hasPollen(bee.level(), flower)) {
+			this.busyBees$rejectedRestingFlower = true;
 			return;
 		}
 		original.call(bee, hasNectar);
-		if (!hasNectar) {
+		if (!hasNectar || flower == null) {
 			return;
 		}
-		if (flower != null && BusyBeeSupport.isMaturePitcherPlant(bee.level().getBlockState(flower))) {
+		if (BusyBeeSupport.isMaturePitcherPlant(bee.level().getBlockState(flower))) {
 			((BusyBeeData) bee).busyBees$setPitcherPollen(true);
 		}
-		if (flower != null) {
-			FlowerPollination.onCompletedPollination(bee.level(), flower);
+		FlowerPollination.onCompletedPollination(bee.level(), flower);
+		bee.setSavedFlowerPos(null);
+	}
+
+	@Unique
+	private boolean busyBees$dropTakenFlower() {
+		Bee bee = this.this$0;
+		BlockPos flower = bee.getSavedFlowerPos();
+		if (!FlowerPollination.hasPollen(bee.level(), flower)) {
+			return false;
 		}
+		bee.setSavedFlowerPos(null);
+		bee.getNavigation().stop();
+		return true;
 	}
 }

@@ -31,6 +31,21 @@ public final class FlowerPollination {
 		);
 	}
 
+	/**
+	 * The flower's pollen has already been taken. Every bee should treat this as
+	 * unavailable before it saves the flower or sets a path to it.
+	 */
+	public static boolean hasPollen(Level level, BlockPos flower) {
+		if (rejects(level, flower)) {
+			return true;
+		}
+		if (!(level instanceof ServerLevel server) || flower == null) {
+			return false;
+		}
+		BlockPos other = otherHalf(flower, server.getBlockState(flower));
+		return other != null && rejects(level, other);
+	}
+
 	public static boolean rejects(Level level, BlockPos flower) {
 		if (!(level instanceof ServerLevel server) || flower == null) {
 			return false;
@@ -43,17 +58,22 @@ public final class FlowerPollination {
 	}
 
 	public static void onBlockChanging(ServerLevel level, BlockPos pos, BlockState newState) {
-		if (level.isClientSide() || level.isDebug() || !level.isInWorldBounds(pos)) {
+		if (level.isClientSide() || level.isDebug() || !level.isInWorldBounds(pos) || !level.isLoaded(pos)) {
 			return;
 		}
 		FlowerPollinationSavedData data = level.getDataStorage().get(FlowerPollinationSavedData.TYPE);
 		if (data == null || !data.tracks(pos)) {
 			return;
 		}
-		if (level.isLoaded(pos) && level.getBlockState(pos).getBlock() == newState.getBlock()) {
+		BlockState current = level.getBlockState(pos);
+		if (current.getBlock() == newState.getBlock()) {
 			return;
 		}
 		data.clear(pos);
+		BlockPos other = otherHalf(pos, current);
+		if (other != null) {
+			data.clear(other);
+		}
 	}
 
 	/**

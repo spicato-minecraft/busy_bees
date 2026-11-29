@@ -21,6 +21,7 @@ public class FlowerPollinationGameTest {
 
 	private static final String POLLINATE_GOAL = "net.minecraft.world.entity.animal.bee.Bee$BeePollinateGoal";
 	private static final String VALIDATE_FLOWER_GOAL = "net.minecraft.world.entity.animal.bee.Bee$ValidateFlowerGoal";
+	private static final String KNOWN_FLOWER_GOAL = "net.minecraft.world.entity.animal.bee.Bee$BeeGoToKnownFlowerGoal";
 	/** Vanilla grants nectar from {@code stop} only after more than 400 successful pollinating ticks. */
 	private static final int POLLINATE_UNTIL_NECTAR = 401;
 
@@ -170,6 +171,25 @@ public class FlowerPollinationGameTest {
 		validate.start();
 		context.assertFalse(seeker.hasSavedFlowerPos(), "a bee that had already chosen the resting flower should drop it");
 		context.assertTrue(search.busyBees$getFlowerSearchCooldown() == 0, "dropping a resting flower should not delay the next search");
+		context.succeed();
+	}
+
+	@GameTest(maxTicks = 40)
+	public void rememberedFlowerWithPollenIsDroppedBeforeAPath(GameTestHelper context) {
+		BlockPos flowerRel = new BlockPos(2, 1, 2);
+		BlockPos flower = placeFlower(context, flowerRel, Blocks.DANDELION);
+		Bee first = spawnBee(context, flowerRel);
+		finishPollination(context, first, flower);
+		context.assertTrue(FlowerPollination.hasPollen(context.getLevel(), flower), "the flower should have its pollen taken");
+		context.assertFalse(first.hasSavedFlowerPos(), "the bee that finished should not keep that flower");
+
+		Bee seeker = spawnBee(context, flowerRel);
+		seeker.setSavedFlowerPos(flower);
+		Goal known = goalNamed(seeker, KNOWN_FLOWER_GOAL);
+		context.assertTrue(known != null, "bee should have a known-flower goal");
+		context.assertFalse(known.canUse(), "a bee should not path to a flower that already has pollen");
+		context.assertFalse(seeker.hasSavedFlowerPos(), "the remembered flower should be dropped before a path is set");
+		context.assertFalse(seeker.getNavigation().isInProgress(), "no path should be left toward the flower");
 		context.succeed();
 	}
 
