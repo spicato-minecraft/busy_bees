@@ -8,6 +8,7 @@
 		"BeehiveReleaseMixin",
 		"BeePollinateGoalMixin",
 		"BeeGoToKnownFlowerGoalMixin",
+		"BeeFlowerPathMixin",
 		"BeeValidateFlowerGoalMixin",
 		"BeeFlowerSearchCooldownAccessor",
 		"LevelFlowerRestMixin",

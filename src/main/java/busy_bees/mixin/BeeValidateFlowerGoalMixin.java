@@ -26,7 +26,7 @@ public abstract class BeeValidateFlowerGoalMixin {
 	private void busyBees$dropRestingFlower(CallbackInfo ci) {
 		Bee bee = this.this$0;
 		BlockPos flower = bee.getSavedFlowerPos();
-		if (flower == null || !bee.level().isLoaded(flower) || !FlowerPollination.hasPollen(bee.level(), flower)) {
+		if (flower == null || !bee.level().isLoaded(flower) || FlowerPollination.canPollinate(bee, flower)) {
 			return;
 		}
 		bee.setSavedFlowerPos(null);
@@ -46,7 +46,7 @@ public abstract class BeeValidateFlowerGoalMixin {
 
 	@Inject(method = "isFlower", at = @At("RETURN"), cancellable = true)
 	private void busyBees$restingFlowerIsNotATarget(BlockPos flowerPos, CallbackInfoReturnable<Boolean> cir) {
-		if (cir.getReturnValueZ() && FlowerPollination.hasPollen(this.this$0.level(), flowerPos)) {
+		if (cir.getReturnValueZ() && !FlowerPollination.canPollinate(this.this$0, flowerPos)) {
 			cir.setReturnValue(false);
 		}
 	}

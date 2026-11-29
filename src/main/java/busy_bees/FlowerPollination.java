@@ -2,6 +2,7 @@ package busy_bees;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.animal.bee.Bee;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -44,6 +45,58 @@ public final class FlowerPollination {
 		}
 		BlockPos other = otherHalf(flower, server.getBlockState(flower));
 		return other != null && rejects(level, other);
+	}
+
+	/**
+	 * True when this bee may still path to the flower. A flower with pollen is closed
+	 * to every bee except the one that claimed it before setting its path.
+	 */
+	public static boolean canPollinate(Bee bee, BlockPos flower) {
+		if (bee == null || !hasPollen(bee.level(), flower)) {
+			return true;
+		}
+		return owns(bee, flower);
+	}
+
+	/**
+	 * Mark the flower before a path is committed. The claiming bee may finish the visit.
+	 * Every other bee sees {@link #hasPollen} and must not set a path here.
+	 */
+	public static void claim(Bee bee, BlockPos flower) {
+		if (bee == null || flower == null) {
+			return;
+		}
+		BlockPos claimed = flower.immutable();
+		onCompletedPollination(bee.level(), claimed);
+		if (bee instanceof BusyBeeData data) {
+			data.busyBees$setClaimedFlower(claimed);
+		}
+	}
+
+	public static void clearClaim(Bee bee) {
+		if (bee instanceof BusyBeeData data) {
+			data.busyBees$setClaimedFlower(null);
+		}
+	}
+
+	private static boolean owns(Bee bee, BlockPos flower) {
+		if (!(bee instanceof BusyBeeData data) || flower == null) {
+			return false;
+		}
+		BlockPos claim = data.busyBees$claimedFlower();
+		if (claim == null) {
+			return false;
+		}
+		if (claim.equals(flower)) {
+			return true;
+		}
+		Level level = bee.level();
+		BlockPos flowerOther = otherHalf(flower, level.getBlockState(flower));
+		if (flowerOther != null && claim.equals(flowerOther)) {
+			return true;
+		}
+		BlockPos claimOther = otherHalf(claim, level.getBlockState(claim));
+		return claimOther != null && claimOther.equals(flower);
 	}
 
 	public static boolean rejects(Level level, BlockPos flower) {

@@ -61,7 +61,7 @@ public abstract class BeePollinateGoalMixin {
 			)
 	)
 	private BiPredicate<BlockPos, BlockState> busyBees$skipRestingFlowers(BiPredicate<BlockPos, BlockState> vanilla) {
-		return (pos, state) -> !FlowerPollination.hasPollen(this.this$0.level(), pos) && vanilla.test(pos, state);
+		return (pos, state) -> FlowerPollination.canPollinate(this.this$0, pos) && vanilla.test(pos, state);
 	}
 
 	@Inject(
@@ -73,9 +73,18 @@ public abstract class BeePollinateGoalMixin {
 			cancellable = true
 	)
 	private void busyBees$noPathToTakenFlower(CallbackInfoReturnable<Boolean> cir) {
-		if (busyBees$dropTakenFlower()) {
-			cir.setReturnValue(false);
+		Bee bee = this.this$0;
+		BlockPos flower = bee.getSavedFlowerPos();
+		if (flower != null) {
+			flower = flower.immutable();
+			bee.setSavedFlowerPos(flower);
 		}
+		if (!FlowerPollination.canPollinate(bee, flower)) {
+			busyBees$dropTakenFlower();
+			cir.setReturnValue(false);
+			return;
+		}
+		FlowerPollination.claim(bee, flower);
 	}
 
 	@Inject(method = "canBeeUse", at = @At("RETURN"))
@@ -92,7 +101,7 @@ public abstract class BeePollinateGoalMixin {
 
 	@Inject(method = "canBeeContinueToUse", at = @At("HEAD"), cancellable = true)
 	private void busyBees$stopWorkingATakenFlower(CallbackInfoReturnable<Boolean> cir) {
-		if (FlowerPollination.hasPollen(this.this$0.level(), this.this$0.getSavedFlowerPos())) {
+		if (!FlowerPollination.canPollinate(this.this$0, this.this$0.getSavedFlowerPos())) {
 			this.busyBees$rejectedRestingFlower = true;
 			cir.setReturnValue(false);
 		}
@@ -100,7 +109,7 @@ public abstract class BeePollinateGoalMixin {
 
 	@Inject(method = "tick", at = @At("HEAD"), cancellable = true)
 	private void busyBees$turnAwayFromRestingFlower(CallbackInfo ci) {
-		if (!FlowerPollination.hasPollen(this.this$0.level(), this.this$0.getSavedFlowerPos())) {
+		if (FlowerPollination.canPollinate(this.this$0, this.this$0.getSavedFlowerPos())) {
 			return;
 		}
 		this.successfulPollinatingTicks = 0;
@@ -128,7 +137,7 @@ public abstract class BeePollinateGoalMixin {
 	)
 	private void busyBees$pitcherNectar(Bee bee, boolean hasNectar, Operation<Void> original) {
 		BlockPos flower = bee.getSavedFlowerPos();
-		if (hasNectar && FlowerPollination.hasPollen(bee.level(), flower)) {
+		if (hasNectar && !FlowerPollination.canPollinate(bee, flower)) {
 			this.busyBees$rejectedRestingFlower = true;
 			return;
 		}
@@ -140,6 +149,7 @@ public abstract class BeePollinateGoalMixin {
 			((BusyBeeData) bee).busyBees$setPitcherPollen(true);
 		}
 		FlowerPollination.onCompletedPollination(bee.level(), flower);
+		FlowerPollination.clearClaim(bee);
 		bee.setSavedFlowerPos(null);
 	}
 
@@ -147,7 +157,7 @@ public abstract class BeePollinateGoalMixin {
 	private boolean busyBees$dropTakenFlower() {
 		Bee bee = this.this$0;
 		BlockPos flower = bee.getSavedFlowerPos();
-		if (!FlowerPollination.hasPollen(bee.level(), flower)) {
+		if (FlowerPollination.canPollinate(bee, flower)) {
 			return false;
 		}
 		bee.setSavedFlowerPos(null);

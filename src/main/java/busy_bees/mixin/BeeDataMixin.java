@@ -46,6 +46,10 @@ public abstract class BeeDataMixin implements BusyBeeData {
 	@Nullable
 	private BlockPos busyBees$relocateTarget;
 
+	@Unique
+	@Nullable
+	private BlockPos busyBees$claimedFlower;
+
 	@Override
 	public boolean busyBees$hasPitcherPollen() {
 		return this.busyBees$pitcherPollen;
@@ -145,6 +149,16 @@ public abstract class BeeDataMixin implements BusyBeeData {
 		this.busyBees$relocating = true;
 		this.busyBees$originHive = origin;
 		this.busyBees$relocateTarget = dest;
+	}
+
+	@Override
+	public @Nullable BlockPos busyBees$claimedFlower() {
+		return this.busyBees$claimedFlower;
+	}
+
+	@Override
+	public void busyBees$setClaimedFlower(@Nullable BlockPos flower) {
+		this.busyBees$claimedFlower = flower == null ? null : flower.immutable();
 	}
 
 	@Override

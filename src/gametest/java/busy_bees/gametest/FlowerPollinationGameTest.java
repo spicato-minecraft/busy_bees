@@ -150,7 +150,8 @@ public class FlowerPollinationGameTest {
 				open.equals(seeker.getSavedFlowerPos()),
 				"the bee should skip the resting flower, saved " + seeker.getSavedFlowerPos()
 		);
-		context.assertFalse(FlowerPollination.rejects(level, open), "the chosen flower should not be resting");
+		context.assertTrue(FlowerPollination.hasPollen(level, open), "committing a path should mark the chosen flower");
+		context.assertTrue(FlowerPollination.rejects(level, resting), "the flower that was already resting should stay resting");
 		context.succeed();
 	}
 
@@ -171,6 +172,38 @@ public class FlowerPollinationGameTest {
 		validate.start();
 		context.assertFalse(seeker.hasSavedFlowerPos(), "a bee that had already chosen the resting flower should drop it");
 		context.assertTrue(search.busyBees$getFlowerSearchCooldown() == 0, "dropping a resting flower should not delay the next search");
+		context.succeed();
+	}
+
+	@GameTest(maxTicks = 40)
+	public void flowerIsMarkedBeforeASecondBeeCanCommitAPath(GameTestHelper context) {
+		BlockPos flowerRel = new BlockPos(2, 1, 2);
+		BlockPos flower = placeFlower(context, flowerRel, Blocks.DANDELION);
+		Bee first = spawnBee(context, flowerRel);
+		((BeeFlowerSearchCooldownAccessor) first).busyBees$setFlowerSearchCooldown(0);
+		Goal firstPollinate = pollinateGoal(first);
+		context.assertTrue(firstPollinate != null, "bee should have a pollinate goal");
+		context.assertTrue(firstPollinate.canUse(), "the first bee should commit to the open flower");
+		context.assertTrue(FlowerPollination.hasPollen(context.getLevel(), flower), "the flower should be marked before another bee paths to it");
+		context.assertTrue(flower.equals(first.getSavedFlowerPos()), "the first bee should keep the flower it just claimed");
+
+		Bee second = spawnBee(context, flowerRel);
+		((BeeFlowerSearchCooldownAccessor) second).busyBees$setFlowerSearchCooldown(0);
+		Goal secondPollinate = pollinateGoal(second);
+		context.assertTrue(secondPollinate != null, "second bee should have a pollinate goal");
+		context.assertFalse(secondPollinate.canUse(), "a second bee should not commit a path to a flower that already has pollen");
+		context.assertFalse(flower.equals(second.getSavedFlowerPos()), "the second bee should not save the taken flower");
+		context.assertFalse(second.getNavigation().isInProgress(), "the second bee should not have a path in progress");
+
+		Vec3 hover = Vec3.atBottomCenterOf(flower).add(0.0, 0.6, 0.0);
+		first.setPos(hover.x, hover.y, hover.z);
+		firstPollinate.start();
+		for (int i = 0; i < POLLINATE_UNTIL_NECTAR; i++) {
+			firstPollinate.tick();
+		}
+		firstPollinate.stop();
+		context.assertTrue(first.hasNectar(), "the bee that committed the path should still be able to finish");
+		context.assertFalse(first.hasSavedFlowerPos(), "the bee that finished should forget the flower");
 		context.succeed();
 	}
 

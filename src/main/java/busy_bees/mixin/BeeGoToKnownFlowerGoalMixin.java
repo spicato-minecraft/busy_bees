@@ -42,7 +42,7 @@ public abstract class BeeGoToKnownFlowerGoalMixin {
 	private boolean busyBees$dropTakenFlower() {
 		Bee bee = this.this$0;
 		BlockPos flower = bee.getSavedFlowerPos();
-		if (!FlowerPollination.hasPollen(bee.level(), flower)) {
+		if (FlowerPollination.canPollinate(bee, flower)) {
 			return false;
 		}
 		bee.setSavedFlowerPos(null);
