@@ -86,9 +86,37 @@ class FlowerPollinationTest {
 				BusyBeesConfig.DEFAULT_FLOWER_POLLINATION_COOLDOWN_TICKS,
 				BusyBeesConfig.parse("{}").flowerPollinationCooldownTicks()
 		);
-		assertEquals(600, BusyBeesConfig.DEFAULT_FLOWER_POLLINATION_COOLDOWN_TICKS);
+		assertEquals(12_000, BusyBeesConfig.DEFAULT_FLOWER_POLLINATION_COOLDOWN_TICKS);
+		assertEquals(BusyBeesConfig.MINECRAFT_DAY_TICKS / 2, BusyBeesConfig.DEFAULT_FLOWER_POLLINATION_COOLDOWN_TICKS);
 		assertEquals(40, BusyBeesConfig.parse("{\"flower_pollination_cooldown_ticks\":40}").flowerPollinationCooldownTicks());
 		assertEquals(0, BusyBeesConfig.parse("{\"flower_pollination_cooldown_ticks\":0}").flowerPollinationCooldownTicks());
 		assertEquals(0, BusyBeesConfig.parse("{\"flower_pollination_cooldown_ticks\":-5}").flowerPollinationCooldownTicks());
+		assertEquals(600, BusyBeesConfig.parse("{\"flower_pollination_cooldown_ticks\":600}").flowerPollinationCooldownTicks());
+	}
+
+	@Test
+	void previousThirtySecondDefaultIsReplacedWithHalfADay() {
+		String json = """
+				{
+				  "comment": "%s",
+				  "flower_pollination_cooldown_ticks": 600
+				}
+				""".formatted(BusyBeesConfig.SUPERSEDED_DEFAULT_COMMENT);
+		assertEquals(
+				BusyBeesConfig.DEFAULT_FLOWER_POLLINATION_COOLDOWN_TICKS,
+				BusyBeesConfig.parse(json).flowerPollinationCooldownTicks()
+		);
+	}
+
+	@Test
+	void defaultRestOutlastsAHiveStay() {
+		FlowerPollinationSavedData data = new FlowerPollinationSavedData();
+		BlockPos flower = new BlockPos(1, 2, 3);
+		int rest = BusyBeesConfig.DEFAULT_FLOWER_POLLINATION_COOLDOWN_TICKS;
+		data.start(List.of(flower), 0L, rest);
+		assertTrue(data.rejects(flower, 2_400L), "still resting after the nectar stay in a hive");
+		assertTrue(data.rejects(flower, 10_918L), "still resting after an overnight stay");
+		assertTrue(data.rejects(flower, rest - 1L));
+		assertFalse(data.rejects(flower, rest));
 	}
 }
