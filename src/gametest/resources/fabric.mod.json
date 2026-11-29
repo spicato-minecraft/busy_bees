@@ -14,7 +14,8 @@
 			"busy_bees.gametest.FlyoverBoneMealsCrop",
 			"busy_bees.gametest.PitcherPollinateSetsFlag",
 			"busy_bees.gametest.FullHiveSpawnsBabyInFront",
-			"busy_bees.gametest.BeeNbtKeepsPitcherFlag"
+			"busy_bees.gametest.BeeNbtKeepsPitcherFlag",
+			"busy_bees.gametest.FlowerPollinationGameTest"
 		]
 	},
 	"depends": {

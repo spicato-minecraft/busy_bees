@@ -3,7 +3,7 @@
 	"id": "busy_bees",
 	"version": "${version}",
 	"name": "Busy Bees",
-	"description": "Bee gameplay: night torchflower work, stronger pitcher pollen, flyover vegetation, and overflow nest founding.",
+	"description": "Bee gameplay: night torchflower work, stronger pitcher pollen, flyover vegetation, overflow nest founding, and a rest on flowers after pollination.",
 	"authors": [
 		"spicato"
 	],

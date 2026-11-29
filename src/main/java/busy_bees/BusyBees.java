@@ -10,5 +10,6 @@ public class BusyBees implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		BusyBeesConfig.load();
 	}
 }

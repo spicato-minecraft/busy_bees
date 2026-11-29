@@ -45,4 +45,9 @@ public interface BusyBeeData {
 	void busyBees$beginRelocate(BlockPos origin, BlockPos dest);
 
 	void busyBees$clearRelocate();
+
+	@Nullable
+	BlockPos busyBees$claimedFlower();
+
+	void busyBees$setClaimedFlower(@Nullable BlockPos flower);
 }

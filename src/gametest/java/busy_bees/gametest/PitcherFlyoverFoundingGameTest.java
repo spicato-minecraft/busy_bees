@@ -196,7 +196,7 @@ public class PitcherFlyoverFoundingGameTest {
 	}
 
 	@GameTest(maxTicks = 40)
-	public void overflowFoundsWhenNearbyHivesAreRegisteredFull(GameTestHelper context) {
+	public void homelessAdultFoundsWhenNearbyHivesAreFull(GameTestHelper context) {
 		BlockPos originRel = new BlockPos(2, 1, 2);
 		BlockPos destRel = new BlockPos(2, 1, 5);
 		context.setBlock(originRel, Blocks.BEEHIVE);
@@ -204,27 +204,80 @@ public class PitcherFlyoverFoundingGameTest {
 		BeehiveBlockEntity origin = context.getBlockEntity(originRel, BeehiveBlockEntity.class);
 		BeehiveBlockEntity dest = context.getBlockEntity(destRel, BeehiveBlockEntity.class);
 		context.assertTrue(origin != null && dest != null, "both hives should exist");
-		origin.storeBee(BeehiveBlockEntity.Occupant.create(0));
-		origin.storeBee(BeehiveBlockEntity.Occupant.create(0));
-		origin.storeBee(BeehiveBlockEntity.Occupant.create(0));
-		dest.storeBee(BeehiveBlockEntity.Occupant.create(0));
-		dest.storeBee(BeehiveBlockEntity.Occupant.create(0));
-		dest.storeBee(BeehiveBlockEntity.Occupant.create(0));
-		Bee overflow = context.spawn(EntityTypes.BEE, originRel.getX(), originRel.getY() + 1, originRel.getZ(), EntitySpawnReason.NATURAL);
-		overflow.setAge(0);
+		fillHive(origin);
+		fillHive(dest);
+		Bee homeless = context.spawn(EntityTypes.BEE, originRel.getX(), originRel.getY() + 1, originRel.getZ(), EntitySpawnReason.NATURAL);
+		homeless.setAge(0);
+		homeless.setHivePos(null);
 		context.assertTrue(
-				BusyBeeSupport.canFoundNest(overflow)
-						&& BusyBeeSupport.isHiveFull(origin)
-						&& BusyBeeSupport.findHiveWithRegisteredVacancy(
-								context.getLevel(),
-								context.absolutePos(originRel),
-								overflow,
-								3,
-								2
-						) == null,
-				"founding is the fallback when every nearby hive already has three registered bees"
+				BusyBeeSupport.shouldStartFounding(context.getLevel(), homeless, 4, 2),
+				"a homeless adult founds when every nearby hive is already full"
+		);
+		BusyBeeData data = (BusyBeeData) homeless;
+		BusyBeeSupport.tickHomeless(context.getLevel(), homeless, data, 4, 2);
+		context.assertTrue(data.busyBees$isFounding(), "tick should start founding for a homeless adult");
+		context.assertFalse(data.busyBees$isRelocating(), "a full neighborhood should not relocate the bee");
+		context.succeed();
+	}
+
+	@GameTest(maxTicks = 40)
+	public void homelessAdultClaimsAnOpenHiveInsteadOfFounding(GameTestHelper context) {
+		BlockPos nestRel = new BlockPos(2, 1, 2);
+		context.setBlock(nestRel, Blocks.BEE_NEST);
+		Bee homeless = context.spawn(EntityTypes.BEE, nestRel.getX(), nestRel.getY() + 1, nestRel.getZ(), EntitySpawnReason.NATURAL);
+		homeless.setAge(0);
+		homeless.setHivePos(null);
+		context.assertFalse(
+				BusyBeeSupport.shouldStartFounding(context.getLevel(), homeless, 4, 2),
+				"an open nest should stop founding"
+		);
+		BusyBeeData data = (BusyBeeData) homeless;
+		BusyBeeSupport.tickHomeless(context.getLevel(), homeless, data, 4, 2);
+		context.assertTrue(data.busyBees$isRelocating(), "a homeless adult should claim the open nest");
+		context.assertFalse(data.busyBees$isFounding(), "claiming a nest is not founding");
+		context.assertTrue(
+				context.absolutePos(nestRel).equals(homeless.getHivePos()),
+				"the open nest should become the bee's hive"
 		);
 		context.succeed();
+	}
+
+	@GameTest(maxTicks = 40)
+	public void beeThatStillHasAHiveDoesNotFound(GameTestHelper context) {
+		BlockPos hiveRel = new BlockPos(2, 1, 2);
+		context.setBlock(hiveRel, Blocks.BEEHIVE);
+		Bee resident = context.spawn(EntityTypes.BEE, hiveRel.getX(), hiveRel.getY() + 1, hiveRel.getZ(), EntitySpawnReason.NATURAL);
+		resident.setAge(0);
+		resident.setHivePos(context.absolutePos(hiveRel));
+		context.assertFalse(
+				BusyBeeSupport.shouldStartFounding(context.getLevel(), resident, 4, 2),
+				"a bee with a hive is not homeless"
+		);
+		BusyBeeData data = (BusyBeeData) resident;
+		BusyBeeSupport.tickHomeless(context.getLevel(), resident, data, 4, 2);
+		context.assertFalse(data.busyBees$isFounding(), "a housed bee should not start founding");
+		context.succeed();
+	}
+
+	@GameTest(maxTicks = 40)
+	public void homelessBabyDoesNotFound(GameTestHelper context) {
+		Bee baby = context.spawn(EntityTypes.BEE, 2, 2, 2, EntitySpawnReason.NATURAL);
+		baby.setAge(-24000);
+		baby.setHivePos(null);
+		context.assertFalse(
+				BusyBeeSupport.shouldStartFounding(context.getLevel(), baby, 4, 2),
+				"a homeless baby should not found"
+		);
+		BusyBeeData data = (BusyBeeData) baby;
+		BusyBeeSupport.tickHomeless(context.getLevel(), baby, data, 4, 2);
+		context.assertFalse(data.busyBees$isFounding(), "tick should leave a homeless baby wandering");
+		context.succeed();
+	}
+
+	private static void fillHive(BeehiveBlockEntity hive) {
+		hive.storeBee(BeehiveBlockEntity.Occupant.create(0));
+		hive.storeBee(BeehiveBlockEntity.Occupant.create(0));
+		hive.storeBee(BeehiveBlockEntity.Occupant.create(0));
 	}
 
 	@GameTest(maxTicks = 40)

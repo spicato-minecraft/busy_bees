@@ -38,6 +38,14 @@ Play the indexed local set from [`../dev-pack-26.3`](../dev-pack-26.3/README.md)
 3. Copy the built JAR into your Minecraft `mods` folder.
 4. Optional: install Functional Torchflowers for torchflower light.
 
+## Config
+
+`config/busy_bees.json` is written the first time the mod loads.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `flower_pollination_cooldown_ticks` | `12000` | How long a flower rests after a bee finishes pollinating it. 12000 ticks is half a Minecraft day (10 minutes). That outlasts a nectar stay in the hive (2400 ticks) and an overnight roost (about 10900 ticks), so the bee does not pollinate that same flower on the next trip out. `0` disables the rest. A config still set to the old 600-tick default, with the comment that shipped with it, is rewritten to 12000 on load. |
+
 ## Branch Policy
 
 Each supported Minecraft version has its own long-lived branch named after the exact `minecraft_version` in `gradle.properties`. Version branches are the source of truth; `main` is not used.
@@ -68,8 +76,8 @@ See [minecraft-mods/docs/README.md](../docs/README.md) for org-wide release conv
 
 | Layer      | Purpose |
 |------------|---------|
-| Unit tests | Qualifying torchflowers, pitcher plant vs crop, founding band, adult-only founding age, flyover pollen targets, in-hive breeding, registered hive occupancy |
-| GameTests  | Night stay/target, founding skip/place/dwell-enter, overflow relocate vs founding, pitcher/flyover predicates |
+| Unit tests | Qualifying torchflowers, pitcher plant vs crop, founding band, adult-only founding age, flyover pollen targets, in-hive breeding, registered hive occupancy, flower-rest timing and config |
+| GameTests  | Night stay/target, founding from homelessness, founding skip/place/dwell-enter, overflow relocate vs founding, pitcher/flyover predicates, flower rest rejects the next bee and clears when the block is replaced |
 
 Behavior tests are tracked in [Notion Tasks](https://app.notion.com/p/3b716e8d4da380adbd93cf0a73b39d5c). Manual UAT items live in the Mod Catalog.
 
@@ -81,7 +89,8 @@ Vanilla 26.3 keeps bees in hives via `EnvironmentAttributes.BEES_STAY_IN_HIVE`. 
 2. Restricts night nectar targeting to those torchflowers.
 3. Marks nectar from a mature two-block pitcher plant and shortens crop-grow delay by 1.3×.
 4. About every 4 seconds (staggered per bee), while carrying pollen, bone-meals the first bonemealable block or crop directly below the bee (no height cap). Bare farmland is skipped; a crop on farmland is used instead.
-5. When a hive is full, the surplus bee first looks (out to 48 blocks, wider than the 22-block hive range) for another hive/nest that has a **registered** vacancy: stored occupants plus loaded bees whose hive is that block, max 3. A hive is not open just because a resident is out collecting pollen. If one is found, the bee claims that hive immediately and flies straight to it. If none, a surplus **adult** founds: picks a log/leaf nest site 22–40 out, flies there, and must stay within 2 blocks of that air block for ~30s. Leaving the spot resets the dwell. Then one nest appears and the bee enters it. Babies never found.
+5. A homeless **adult** looks out to 48 blocks for a hive or nest with a **registered** vacancy: stored occupants plus loaded bees whose hive is that block, max 3. A hive is not open just because a resident is out collecting pollen. If one is found, the bee claims it and flies straight there. If none, it founds from where it is standing. It does not need a former home, and founding does not check that any hive holds 3 bees. A bee that still has a hive does not found. The nest site is air beside a log or leaves, 22–40 out from the bee and within 16 blocks vertically. The bee must stay within 2 blocks of that air block for ~30s. Leaving the spot resets the dwell. Then one nest appears and the bee enters it. Babies never found. A bee turned away from a full hive becomes homeless and uses this same rule; if another hive already has room, it claims that hive instead of dropping its home.
 6. Using a bee-food flower on a hive or nest feeds stored bees with vanilla love rules: one flower loves one ready adult (`InLove` on that occupant’s NBT). That adult cannot be fed again until love ends and `Age` is 0. A second flower on a second ready adult breeds them (both get the 6000-tick cooldown). Hearts play only for love or birth. If no adult can fall in love, a stored baby can still be age-up fed (happy-villager particles). The baby stays in the hive if there is room, otherwise it appears in front of the hive.
+7. A flower is marked as having its pollen taken when a bee commits a path to it, before `navigation.moveTo` runs. The mark is on the flower's position in the dimension's saved data, not on any bee. The bee that committed may finish that visit. Every other bee checks the flag and does not set a path there, including a flower it already remembers. Finishing the visit refreshes the mark and the bee forgets the flower. A two-block flower (pitcher plant, sunflower, lilac, peony, rose bush) is one plant; other bee targets are one block each. Breaking or replacing the block clears the flag. Length is `flower_pollination_cooldown_ticks` (default 12000 ticks, half a Minecraft day). Hive feeding is unchanged.
 
 Bees do not self-breed. Population still comes from player-fed flowers, including while bees are inside the hive.
