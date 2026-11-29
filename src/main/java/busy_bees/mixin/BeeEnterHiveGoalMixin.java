@@ -33,9 +33,6 @@ public abstract class BeeEnterHiveGoalMixin {
 					original.call(bee, dest);
 					return;
 				}
-				if (BusyBeeSupport.canFoundNest(bee)) {
-					data.busyBees$beginFounding(origin);
-				}
 			}
 		}
 		original.call(bee, newHivePos);

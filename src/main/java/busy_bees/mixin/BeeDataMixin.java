@@ -196,6 +196,7 @@ public abstract class BeeDataMixin implements BusyBeeData {
 		if (!this.busyBees$isFounding() && !this.busyBees$isRelocating()) {
 			BusyBeeSupport.tryFlyoverVegetation(serverLevel, bee);
 		}
+		BusyBeeSupport.tickHomeless(serverLevel, bee, this);
 		BusyBeeSupport.tickRelocate(serverLevel, bee, this);
 		BusyBeeSupport.tickFounding(serverLevel, bee, this);
 	}

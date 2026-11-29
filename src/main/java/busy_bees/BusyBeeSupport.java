@@ -226,8 +226,19 @@ public final class BusyBeeSupport {
 		return bee != null && canFoundNestForAge(bee.getAge());
 	}
 
-	public static boolean shouldStartFounding(Level level, BlockPos originHive, BeehiveBlockEntity hive, Bee bee) {
-		return canFoundNest(bee) && isHiveFull(hive) && findHiveWithRegisteredVacancy(level, originHive, bee) == null;
+	/**
+	 * A homeless adult founds when no hive or nest in relocate range has a registered vacancy.
+	 * The bee does not need a former home, and that home's occupant count is not consulted.
+	 */
+	public static boolean shouldStartFounding(Level level, Bee bee) {
+		return shouldStartFounding(level, bee, HIVE_RELOCATE_RANGE, HIVE_RELOCATE_VERTICAL);
+	}
+
+	public static boolean shouldStartFounding(Level level, Bee bee, int horizontalRange, int verticalRange) {
+		if (!canFoundNest(bee) || bee.getHivePos() != null) {
+			return false;
+		}
+		return findHiveWithRegisteredVacancy(level, bee.blockPosition(), bee, horizontalRange, verticalRange) == null;
 	}
 
 	public record FoundingSite(BlockPos nestPos, Direction facing) {
@@ -410,6 +421,28 @@ public final class BusyBeeSupport {
 		int dx = random.nextBoolean() ? mag : -mag;
 		int dz = random.nextBoolean() ? mag : -mag;
 		return origin.offset(dx, 0, dz);
+	}
+
+	/**
+	 * Homeless adults claim a hive with a registered vacancy, or start founding from where they are.
+	 * A bee that still has a hive is left alone. Babies are left alone.
+	 */
+	public static void tickHomeless(ServerLevel level, Bee bee, BusyBeeData data) {
+		tickHomeless(level, bee, data, HIVE_RELOCATE_RANGE, HIVE_RELOCATE_VERTICAL);
+	}
+
+	public static void tickHomeless(ServerLevel level, Bee bee, BusyBeeData data, int horizontalRange, int verticalRange) {
+		if (data.busyBees$isFounding() || data.busyBees$isRelocating() || bee.getHivePos() != null || !canFoundNest(bee)) {
+			return;
+		}
+		BlockPos here = bee.blockPosition().immutable();
+		BlockPos vacancy = findHiveWithRegisteredVacancy(level, here, bee, horizontalRange, verticalRange);
+		if (vacancy != null) {
+			data.busyBees$beginRelocate(here, vacancy);
+			bee.setHivePos(vacancy);
+			return;
+		}
+		data.busyBees$beginFounding(here);
 	}
 
 	public static void tickRelocate(ServerLevel level, Bee bee, BusyBeeData data) {
